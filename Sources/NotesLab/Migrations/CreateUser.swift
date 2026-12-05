@@ -12,7 +12,7 @@ struct CreateUser: AsyncMigration {
         try await database.schema(User.schema)
             .field("id", .int, .identifier(auto: true))
             .field("username", .string, .required)
-            .field("password", .string, .required)
+            .field("password_hash", .string, .required)
             .unique(on: "username")
             .create()
     }

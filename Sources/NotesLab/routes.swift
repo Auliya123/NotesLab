@@ -40,6 +40,7 @@ func routes(_ app: Application) throws {
     let tokenStore = TokenStore()
     let securityLogger = SecurityLogger()
     let detectionEngine = DetectionEngine()
+    let loginRateLimiter = LoginRateLimiter()
 
     let hermesClient: HermesWebhookClient? = {
         guard let url = Environment.get("HERMES_WEBHOOK_URL"),
@@ -56,19 +57,24 @@ func routes(_ app: Application) throws {
 
     app.post("login"){req async throws -> LoginResponse in
         let request = try req.content.decode(LoginRequest.self)
+        let sourceIp = req.remoteAddress?.ipAddress ?? "unknown"
+
+        if await loginRateLimiter.isBlocked(ip: sourceIp){
+            throw Abort(.tooManyRequests)
+        }
 
         let user = try await User.query(on: req.db)
             .filter(\.$username == request.username)
             .first()
 
-        guard let user, user.password == request.password else {
+        guard let user, try await req.password.async.verify(request.password, created: user.passwordHash) else {
             let event = SecurityEvent(
                 timestamp: ISO8601DateFormatter().string(from: Date()),
                 eventType: SecurityEventType.loginFailed,
                 attemptedUsername: request.username,
                 endpoint: "\(req.method.rawValue) \(req.url.path)",
                 httpStatus: 401,
-                sourceIp: req.remoteAddress?.ipAddress ?? "unknown",
+                sourceIp: sourceIp
             )
 
             await securityLogger.log(event)
@@ -80,12 +86,16 @@ func routes(_ app: Application) throws {
                     await hermesClient.send(alert: alert, using: req.client, logger: req.logger)
                 }
             }
+
+            await loginRateLimiter.recordFailure(ip: sourceIp)
+
             throw Abort(.unauthorized)
         }
 
         let userId = try user.requireID()
         let token = UUID().uuidString
         await tokenStore.save(token: token, userId: userId)
+        await loginRateLimiter.reset(ip: sourceIp)
         return LoginResponse(token: token, userId: userId, username: request.username)
     }
 

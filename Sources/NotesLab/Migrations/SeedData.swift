@@ -6,10 +6,12 @@
 //
 
 import Fluent
+import Vapor
 
 struct SeedData: AsyncMigration {
     func prepare(on database: any Database) async throws {
-        let alice = User(username: "alice", password: "alice101")
+        let alicePassword = try Bcrypt.hash("alice101")
+        let alice = User(username: "alice", passwordHash: alicePassword)
         try await alice.save(on: database)
         let aliceId = try alice.requireID()
 
@@ -19,7 +21,8 @@ struct SeedData: AsyncMigration {
         let aliceNote2 = Note(title: "My second note", content: "Hello, sky!", userId: aliceId)
         try await aliceNote2.save(on: database)
 
-        let bob = User(username: "bob", password: "bob202")
+        let bobPassword = try Bcrypt.hash("bob202")
+        let bob = User(username: "bob", passwordHash: bobPassword)
         try await bob.save(on: database)
         let bobId = try bob.requireID()
 

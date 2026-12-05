@@ -17,14 +17,14 @@ final class User: Model, Content, @unchecked Sendable {
     @Field(key: "username")
     var username: String
     
-    @Field(key: "password")
-    var password: String
+    @Field(key: "password_hash")
+    var passwordHash: String
 
     init() {}
 
-    init(id: Int? = nil, username: String, password: String) {
+    init(id: Int? = nil, username: String, passwordHash: String) {
         self.id = id
         self.username = username
-        self.password = password
+        self.passwordHash = passwordHash
     }
 }
