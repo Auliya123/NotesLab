@@ -62,6 +62,24 @@ func routes(_ app: Application) throws {
             .first()
 
         guard let user, user.password == request.password else {
+            let event = SecurityEvent(
+                timestamp: ISO8601DateFormatter().string(from: Date()),
+                eventType: SecurityEventType.loginFailed,
+                attemptedUsername: request.username,
+                endpoint: "\(req.method.rawValue) \(req.url.path)",
+                httpStatus: 401,
+                sourceIp: req.remoteAddress?.ipAddress ?? "unknown",
+            )
+
+            await securityLogger.log(event)
+
+            if let alert = await detectionEngine.evaluate(event){
+                req.logger.warning("🚨 SECURITY ALERT: \(alert.summary) | Targets: \(alert.targetedUsernames ?? [])")
+
+                if let hermesClient {
+                    await hermesClient.send(alert: alert, using: req.client, logger: req.logger)
+                }
+            }
             throw Abort(.unauthorized)
         }
 
@@ -104,7 +122,7 @@ func routes(_ app: Application) throws {
             await securityLogger.log(event)
 
             if let alert = await detectionEngine.evaluate(event){
-                req.logger.warning("🚨 SECURITY ALERT: \(alert.summary) | Targets: \(alert.targetedResourceIds)")
+                req.logger.warning("🚨 SECURITY ALERT: \(alert.summary) | Targets: \(alert.targetedResourceIds ?? [])")
 
                 if let hermesClient {
                     await hermesClient.send(alert: alert, using: req.client, logger: req.logger)

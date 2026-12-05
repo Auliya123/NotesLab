@@ -10,12 +10,35 @@ import Foundation
 struct SecurityEvent: Codable, Sendable {
     let timestamp: String
     let eventType: SecurityEventType
-    let actorUserId: Int
-    let targetResourceId: Int
-    let ownerUserId: Int
+    let actorUserId: Int?
+    let targetResourceId: Int?
+    let ownerUserId: Int?
+    let attemptedUsername: String?
     let endpoint: String
     let httpStatus: Int
     let sourceIp: String
+
+    init(
+        timestamp: String,
+        eventType: SecurityEventType,
+        actorUserId: Int? = nil,
+        targetResourceId: Int? = nil,
+        ownerUserId: Int? = nil,
+        attemptedUsername: String? = nil,
+        endpoint: String,
+        httpStatus: Int,
+        sourceIp: String
+    ) {
+        self.timestamp = timestamp
+        self.eventType = eventType
+        self.actorUserId = actorUserId
+        self.targetResourceId = targetResourceId
+        self.ownerUserId = ownerUserId
+        self.attemptedUsername = attemptedUsername
+        self.endpoint = endpoint
+        self.httpStatus = httpStatus
+        self.sourceIp = sourceIp
+    }
 }
 
 actor SecurityLogger{
